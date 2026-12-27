@@ -6,13 +6,14 @@
 
 Код лежит в `/opt/movarex`.
 
+Сервис запускается от root.
+
 ## 1. Поставить код
 
-На сервере:
+На сервере под root:
 
 ```bash
-sudo mkdir -p /opt/movarex
-sudo chown "$USER":"$USER" /opt/movarex
+mkdir -p /opt/movarex
 git clone <адрес-репозитория> /opt/movarex
 cd /opt/movarex
 ```
@@ -33,6 +34,7 @@ cd /opt/movarex
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
+chmod 600 /opt/movarex/.env
 ```
 
 В `/opt/movarex/.env` вставьте ключ VseGPT:
@@ -45,21 +47,13 @@ VSEGPT_MODEL=deepseek/deepseek-chat
 
 Порты в `.env` на запуск не влияют. Их задают файлы systemd и nginx.
 
-## 3. Пользователь сервиса
+## 3. systemd
 
 ```bash
-sudo useradd --system --home /opt/movarex --shell /usr/sbin/nologin movarex
-sudo chown -R movarex:movarex /opt/movarex
-sudo chmod 600 /opt/movarex/.env
-```
-
-## 4. systemd
-
-```bash
-sudo cp /opt/movarex/deploy/movarex-chat.service /etc/systemd/system/movarex-chat.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now movarex-chat
-sudo systemctl status movarex-chat
+cp /opt/movarex/deploy/movarex-chat.service /etc/systemd/system/movarex-chat.service
+systemctl daemon-reload
+systemctl enable --now movarex-chat
+systemctl status movarex-chat
 ```
 
 Проверка, что приложение отвечает локально:
@@ -70,24 +64,20 @@ curl -s http://127.0.0.1:18471/api/health
 
 В ответе должно быть `"ok": true` и `"has_api_key": true`.
 
-## 5. nginx
+## 4. Фаервол и nginx
 
 Нужен уже установленный nginx. Конфиг слушает только `89.169.2.71:18473`.
 
 ```bash
-sudo cp /opt/movarex/deploy/movarex-chat.nginx /etc/nginx/sites-available/movarex-chat
-sudo ln -s /etc/nginx/sites-available/movarex-chat /etc/nginx/sites-enabled/movarex-chat
-sudo nginx -t
-sudo systemctl reload nginx
+ufw allow 18473/tcp
+ufw status
+cp /opt/movarex/deploy/movarex-chat.nginx /etc/nginx/sites-available/movarex-chat
+ln -s /etc/nginx/sites-available/movarex-chat /etc/nginx/sites-enabled/movarex-chat
+nginx -t
+systemctl reload nginx
 ```
 
-Если на сервере нет каталога `sites-enabled`, положите файл в `/etc/nginx/conf.d/movarex-chat.conf` и снова выполните `nginx -t` и `reload`.
-
-Если включён firewall, откройте внешний порт:
-
-```bash
-sudo ufw allow 18473/tcp
-```
+Если на сервере нет каталога `sites-enabled`, положите файл в `/etc/nginx/conf.d/movarex-chat.conf` и снова выполните `nginx -t` и `systemctl reload nginx`.
 
 ## 6. Открыть чат
 
@@ -99,13 +89,13 @@ sudo ufw allow 18473/tcp
 cd /opt/movarex
 git pull
 .venv/bin/pip install -r requirements.txt
-sudo systemctl restart movarex-chat
+systemctl restart movarex-chat
 ```
 
-База знаний читается при старте сервиса. После правки файлов в `knowledge/longevity-combo/` нужен `sudo systemctl restart movarex-chat`.
+База знаний читается при старте сервиса. После правки файлов в `knowledge/longevity-combo/` нужен `systemctl restart movarex-chat`.
 
 Логи приложения:
 
 ```bash
-sudo journalctl -u movarex-chat -f
+journalctl -u movarex-chat -f
 ```

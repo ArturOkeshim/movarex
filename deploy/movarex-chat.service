@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=movarex
-Group=movarex
+User=root
+Group=root
 WorkingDirectory=/opt/movarex
 EnvironmentFile=/opt/movarex/.env
 ExecStart=/opt/movarex/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 18471
