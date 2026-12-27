@@ -1,0 +1,129 @@
+:root {
+  --bg: #f4f1ea;
+  --panel: #fffdf8;
+  --ink: #1f2a24;
+  --muted: #5d6b63;
+  --line: #d9d1c3;
+  --accent: #2f5d50;
+  --accent-ink: #f7f4ee;
+  --bot: #eef4f0;
+  --user: #f7efe3;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 24px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header h1 {
+  margin: 4px 0;
+  font-size: 32px;
+}
+
+.brand {
+  margin: 0;
+  letter-spacing: 0.16em;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--muted);
+}
+
+.chat {
+  flex: 1;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 420px;
+}
+
+.message {
+  max-width: 86%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.message p { margin: 0 0 8px; }
+.message p:last-child { margin: 0; }
+
+.message.bot { background: var(--bot); align-self: flex-start; }
+.message.user { background: var(--user); align-self: flex-end; }
+.message.error { background: #f8e8e4; align-self: flex-start; }
+
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hints button,
+.composer button {
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.hints button {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 8px 12px;
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+
+.composer textarea {
+  resize: vertical;
+  min-height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  font: inherit;
+  background: var(--panel);
+}
+
+.composer button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 0 18px;
+  font: inherit;
+}
+
+.composer button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 640px) {
+  .message { max-width: 100%; }
+  .composer { grid-template-columns: 1fr; }
+  .composer button { min-height: 44px; }
+}

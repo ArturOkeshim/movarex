@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MOVAREX — консультант Longevity Combo</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <p class="brand">MOVAREX</p>
+        <h1>Longevity Combo</h1>
+        <p class="subtitle">Пошаговая программа занятий и ответы по аппарату</p>
+      </div>
+    </header>
+
+    <main class="chat" id="chat">
+      <article class="message bot">
+        <p>Здравствуйте. Я помогу собрать программу занятий на Longevity Combo: какие накладки поставить, какой режим выбрать и как начать.</p>
+        <p>Можно сразу написать, что беспокоит, например: «болит поясница, аппарат уже есть, есть стопы и накладка на живот».</p>
+      </article>
+    </main>
+
+    <div class="hints">
+      <button type="button" data-hint="Болит поясница. Аппарат Longevity Combo уже есть, в комплекте стопы и накладка на живот.">Болит поясница</button>
+      <button type="button" data-hint="Какие режимы есть у Longevity Combo и чем они отличаются?">Какие есть режимы</button>
+      <button type="button" data-hint="Куда можно ставить накладку на живот и поясницу?">Куда ставить накладку</button>
+    </div>
+
+    <form class="composer" id="form">
+      <textarea id="input" rows="2" placeholder="Опишите задачу или вопрос по аппарату" required></textarea>
+      <button type="submit" id="send">Отправить</button>
+    </form>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
