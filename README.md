@@ -1,47 +1,47 @@
 # MOVAREX: чат-бот Longevity Combo
 
-Простой веб-чат, который отвечает по аппарату Longevity Combo и собирает пошаговую программу занятий.
+Веб-чат консультанта и отдельный чат правок. Чат правок принимает обычный текст, меняет проект через Pydantic AI Coder, перезапускает консультанта и сохраняет удачную правку в git.
 
 ## Что внутри
 
-- `knowledge/longevity-combo/` — отдельная база знаний по аппарату
-- `app/` — сервер чата
-- `static/` — веб-страница
+- `knowledge/longevity-combo/` — база знаний по аппарату
+- `app/main.py` — сервер клиентского чата
+- `app/manage.py` — сервер чата правок
+- `static/` — страницы обоих чатов
 
-## Запуск
+## Локальный запуск в Ubuntu
 
-1. Создайте виртуальное окружение и установите зависимости:
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-2. Скопируйте `.env.example` в `.env` и укажите ключ VseGPT:
-
-```env
-VSEGPT_API_KEY=ваш_ключ
-VSEGPT_BASE_URL=https://api.vsegpt.ru/v1
-VSEGPT_MODEL=deepseek/deepseek-chat
-```
-
-3. Запустите сервер:
+1. Создайте окружение и установите зависимости:
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8080
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
 ```
 
-4. Откройте `http://IP_СЕРВЕРА:8080`.
+2. Заполните `.env`. Список переменных есть в `.env.example`.
 
-Модель можно сменить через `VSEGPT_MODEL`, не меняя код.
+3. Запустите консультанта:
+
+```bash
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080
+```
+
+4. В другом окне запустите чат правок:
+
+```bash
+.venv/bin/uvicorn app.manage:app --host 127.0.0.1 --port 8081
+```
+
+5. Откройте:
+- консультант: `http://127.0.0.1:8080`
+- чат правок: `http://127.0.0.1:8081`
+
+Перед первой правкой рабочее дерево git должно быть чистым: все текущие файлы уже закоммичены.
 
 ## Сервер
 
-Пошаговая выкладка в `/opt/movarex`, файлы systemd и nginx: [DEPLOY.md](DEPLOY.md).
+Пошаговая выкладка в `/opt/movarex`: [DEPLOY.md](DEPLOY.md).
 
-Чат на сервере: `http://89.169.2.71:18473`.
-
-## Как обновлять ответы
-
-Правьте файлы в `knowledge/longevity-combo/` и перезапустите сервер. Бот читает эту папку при старте.
+- консультант: `http://89.169.2.71:18473`
+- чат правок: `http://89.169.2.71:18474`

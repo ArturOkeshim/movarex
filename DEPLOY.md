@@ -1,12 +1,12 @@
 # Публикация на сервере
 
-Чат открывается по адресу `http://89.169.2.71:18473`.
+Консультант открывается по адресу `http://89.169.2.71:18473`.
+Чат правок открывается по адресу `http://89.169.2.71:18474`.
 
-Само приложение слушает только `127.0.0.1:18471`. Снаружи его показывает nginx на порту `18473` и только на адресе `89.169.2.71`.
+Консультант слушает `127.0.0.1:18471`. Чат правок слушает `127.0.0.1:18472`.
+Снаружи их показывает nginx только на адресе `89.169.2.71`.
 
-Код лежит в `/opt/movarex`.
-
-Сервис запускается от root.
+Код лежит в `/opt/movarex`. Оба сервиса запускаются от root.
 
 ## 1. Поставить код
 
@@ -25,7 +25,9 @@ cd /opt/movarex
 git pull
 ```
 
-## 2. Окружение и ключ
+Для чата правок `/opt/movarex` должен быть git-клоном, и `git push` в GitHub должен проходить с этого сервера.
+
+## 2. Окружение и ключи
 
 Нужны Python 3.11 или новее.
 
@@ -37,51 +39,71 @@ cp .env.example .env
 chmod 600 /opt/movarex/.env
 ```
 
-В `/opt/movarex/.env` вставьте ключ VseGPT:
+В `/opt/movarex/.env` заполните:
 
 ```env
-VSEGPT_API_KEY=ваш_ключ
+VSEGPT_API_KEY=ваш_ключ_vsegpt
 VSEGPT_BASE_URL=https://api.vsegpt.ru/v1
 VSEGPT_MODEL=deepseek/deepseek-chat
+
+MANAGE_PASSWORD=пароль_чата_правок
+OPENROUTER_API_KEY=ваш_ключ_openrouter
+CODER_MODEL=openrouter:anthropic/claude-sonnet-4.5
+
+HTTPS_PROXY=http://LOGIN:PASSWORD@host:port
+HTTP_PROXY=http://LOGIN:PASSWORD@host:port
+
+CHAT_HEALTH_URL=http://127.0.0.1:18471/api/health
+CHAT_RESTART_COMMAND=systemctl restart movarex-chat
+GIT_PUSH=1
 ```
 
-Порты в `.env` на запуск не влияют. Их задают файлы systemd и nginx.
+Если прокси задаётся отдельными полями, вместо `HTTPS_PROXY` и `HTTP_PROXY` укажите `PROXY_HOST`, `PROXY_PORT`, `PROXY_USER` и `PROXY_PASSWORD`.
 
 ## 3. systemd
 
 ```bash
 cp /opt/movarex/deploy/movarex-chat.service /etc/systemd/system/movarex-chat.service
+cp /opt/movarex/deploy/movarex-manage.service /etc/systemd/system/movarex-manage.service
 systemctl daemon-reload
 systemctl enable --now movarex-chat
+systemctl enable --now movarex-manage
 systemctl status movarex-chat
+systemctl status movarex-manage
 ```
 
-Проверка, что приложение отвечает локально:
+Проверка:
 
 ```bash
 curl -s http://127.0.0.1:18471/api/health
+curl -s http://127.0.0.1:18472/api/health
 ```
 
-В ответе должно быть `"ok": true` и `"has_api_key": true`.
+У консультанта должно быть `"ok": true` и `"has_api_key": true`.
+У чата правок должно быть `"ok": true`, `"has_password": true` и `"has_openrouter_key": true`.
 
 ## 4. Фаервол и nginx
 
-Нужен уже установленный nginx. Конфиг слушает только `89.169.2.71:18473`.
-
 ```bash
 ufw allow 18473/tcp
+ufw allow 18474/tcp
 ufw status
 cp /opt/movarex/deploy/movarex-chat.nginx /etc/nginx/sites-available/movarex-chat
+cp /opt/movarex/deploy/movarex-manage.nginx /etc/nginx/sites-available/movarex-manage
 ln -s /etc/nginx/sites-available/movarex-chat /etc/nginx/sites-enabled/movarex-chat
+ln -s /etc/nginx/sites-available/movarex-manage /etc/nginx/sites-enabled/movarex-manage
 nginx -t
 systemctl reload nginx
 ```
 
-Если на сервере нет каталога `sites-enabled`, положите файл в `/etc/nginx/conf.d/movarex-chat.conf` и снова выполните `nginx -t` и `systemctl reload nginx`.
+Если ссылка уже существует, повторный `ln` не нужен.
 
-## 6. Открыть чат
+Если на сервере нет каталога `sites-enabled`, положите файлы в `/etc/nginx/conf.d/` и снова выполните `nginx -t` и `systemctl reload nginx`.
 
-В браузере: `http://89.169.2.71:18473`
+## 5. Открыть
+
+- консультант: `http://89.169.2.71:18473`
+- чат правок: `http://89.169.2.71:18474`
 
 ## Обновление
 
@@ -90,12 +112,12 @@ cd /opt/movarex
 git pull
 .venv/bin/pip install -r requirements.txt
 systemctl restart movarex-chat
+systemctl restart movarex-manage
 ```
 
-База знаний читается при старте сервиса. После правки файлов в `knowledge/longevity-combo/` нужен `systemctl restart movarex-chat`.
-
-Логи приложения:
+Логи:
 
 ```bash
 journalctl -u movarex-chat -f
+journalctl -u movarex-manage -f
 ```

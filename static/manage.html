@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MOVAREX — чат правок</title>
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <p class="brand">MOVAREX</p>
+        <h1>Чат правок</h1>
+        <p class="subtitle">Напишите, что изменить в консультанте. Правка сохранится в git.</p>
+      </div>
+    </header>
+
+    <form class="login" id="login-form">
+      <input id="password" type="password" placeholder="Пароль" required />
+      <button type="submit">Войти</button>
+    </form>
+
+    <div id="workspace" hidden>
+      <main class="chat" id="chat">
+        <article class="message bot">
+          <p>Здравствуйте. Напишите, что поменять: текст на странице, правило ответа или программу занятий.</p>
+        </article>
+      </main>
+
+      <div class="hints">
+        <button type="button" id="revert">Вернуть прошлую правку</button>
+      </div>
+
+      <form class="composer" id="form">
+        <textarea id="input" rows="2" placeholder="Например: сделай подзаголовок короче" required></textarea>
+        <button type="submit" id="send">Отправить</button>
+      </form>
+    </div>
+  </div>
+  <script src="/static/manage.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+[Unit]
+Description=MOVAREX edit chat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/movarex
+EnvironmentFile=/opt/movarex/.env
+ExecStart=/opt/movarex/.venv/bin/uvicorn app.manage:app --host 127.0.0.1 --port 18472
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

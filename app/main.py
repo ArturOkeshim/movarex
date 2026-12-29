@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.knowledge import load_knowledge
 from app.prompt import SYSTEM_PROMPT
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT / "static"

@@ -117,13 +117,51 @@ body {
   font: inherit;
 }
 
-.composer button:disabled {
+.composer button:disabled,
+.hints button:disabled {
   opacity: 0.6;
   cursor: wait;
 }
 
+.login {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+
+.login[hidden],
+#workspace[hidden] {
+  display: none;
+}
+
+.login input {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  font: inherit;
+  background: var(--panel);
+}
+
+.login button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 0 18px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.login-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #8a3b2d;
+}
+
 @media (max-width: 640px) {
   .message { max-width: 100%; }
-  .composer { grid-template-columns: 1fr; }
-  .composer button { min-height: 44px; }
+  .composer,
+  .login { grid-template-columns: 1fr; }
+  .composer button,
+  .login button { min-height: 44px; }
 }
