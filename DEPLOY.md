@@ -6,7 +6,7 @@
 Консультант слушает `127.0.0.1:18471`. Чат правок слушает `127.0.0.1:18472`.
 Снаружи их показывает nginx только на адресе `89.169.2.71`.
 
-Код лежит в `/opt/movarex`. Оба сервиса запускаются от root.
+Код лежит в `/opt/movarex`. Оба сервиса запускаются от пользователя `movarex`.
 
 ## 1. Поставить код
 
@@ -54,7 +54,7 @@ HTTPS_PROXY=http://LOGIN:PASSWORD@host:port
 HTTP_PROXY=http://LOGIN:PASSWORD@host:port
 
 CHAT_HEALTH_URL=http://127.0.0.1:18471/api/health
-CHAT_RESTART_COMMAND=systemctl restart movarex-chat
+CHAT_RESTART_COMMAND=sudo /bin/systemctl restart movarex-chat
 GIT_PUSH=1
 ```
 
