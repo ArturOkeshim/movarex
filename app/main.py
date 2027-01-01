@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -15,6 +16,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT / "static"
+HISTORY_FILE = ROOT / "chat_history.json"
 KNOWLEDGE = load_knowledge()
 
 app = FastAPI(title="MOVAREX Longevity Combo")
@@ -28,6 +30,26 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(default_factory=list)
+
+
+def load_history() -> list[dict[str, str]]:
+    """Загружает историю чата из файла."""
+    if not HISTORY_FILE.exists():
+        return []
+    try:
+        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def save_history(history: list[dict[str, str]]) -> None:
+    """Сохраняет историю чата в файл."""
+    try:
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump(history, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 
 def get_client() -> OpenAI:
@@ -55,6 +77,19 @@ def health() -> dict[str, str | bool]:
         "model": os.getenv("VSEGPT_MODEL", "deepseek/deepseek-chat"),
         "has_api_key": bool(os.getenv("VSEGPT_API_KEY", "").strip()),
     }
+
+
+@app.get("/api/history")
+def get_history() -> dict[str, list[dict[str, str]]]:
+    """Возвращает сохранённую историю чата."""
+    return {"messages": load_history()}
+
+
+@app.post("/api/clear")
+def clear_history() -> dict[str, bool]:
+    """Очищает историю чата."""
+    save_history([])
+    return {"ok": True}
 
 
 @app.post("/api/chat")
@@ -86,4 +121,9 @@ def chat(payload: ChatRequest) -> dict[str, str]:
     answer = (completion.choices[0].message.content or "").strip()
     if not answer:
         raise HTTPException(status_code=502, detail="Модель вернула пустой ответ.")
+    
+    # Сохраняем обновлённую историю
+    history.append({"role": "assistant", "content": answer})
+    save_history(history)
+    
     return {"answer": answer}

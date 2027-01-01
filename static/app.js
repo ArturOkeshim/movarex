@@ -2,7 +2,12 @@ const chat = document.getElementById("chat");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
+const newChatBtn = document.getElementById("newChat");
 const history = [];
+
+const initialMessage = `Здравствуйте. Я помогу собрать программу занятий на Longevity Combo: какие накладки поставить, какой режим выбрать и как начать.
+
+Можно сразу написать, что беспокоит, например: «болит поясница, аппарат уже есть, есть стопы и накладка на живот».`;
 
 function addMessage(text, kind) {
   const item = document.createElement("article");
@@ -49,3 +54,43 @@ form.addEventListener("submit", (event) => {
 document.querySelectorAll("[data-hint]").forEach((button) => {
   button.addEventListener("click", () => ask(button.dataset.hint));
 });
+
+newChatBtn.addEventListener("click", async () => {
+  if (!confirm("Начать новый чат? Текущая история будет очищена.")) return;
+  
+  try {
+    const response = await fetch("/api/clear", { method: "POST" });
+    if (!response.ok) throw new Error("Не удалось очистить историю.");
+    
+    // Очищаем локальную историю и интерфейс
+    history.length = 0;
+    chat.innerHTML = "";
+    addMessage(initialMessage, "bot");
+  } catch (error) {
+    alert("Ошибка: " + error.message);
+  }
+});
+
+// Загружаем историю при загрузке страницы
+async function loadHistory() {
+  // Сначала показываем приветственное сообщение
+  addMessage(initialMessage, "bot");
+  
+  try {
+    const response = await fetch("/api/history");
+    const data = await response.json();
+    
+    if (data.messages && data.messages.length > 0) {
+      // Восстанавливаем историю
+      data.messages.forEach((msg) => {
+        history.push(msg);
+        const kind = msg.role === "user" ? "user" : "bot";
+        addMessage(msg.content, kind);
+      });
+    }
+  } catch (error) {
+    console.error("Не удалось загрузить историю:", error);
+  }
+}
+
+loadHistory();
