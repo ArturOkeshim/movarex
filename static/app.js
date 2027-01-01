@@ -21,6 +21,95 @@ function addMessage(text, kind) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+function addForm(formData) {
+  const item = document.createElement("article");
+  item.className = "message form-message";
+  
+  const title = document.createElement("h3");
+  title.textContent = formData.title;
+  item.appendChild(title);
+  
+  if (formData.description) {
+    const desc = document.createElement("p");
+    desc.textContent = formData.description;
+    item.appendChild(desc);
+  }
+  
+  const formEl = document.createElement("form");
+  formEl.className = "dynamic-form";
+  
+  formData.fields.forEach((field) => {
+    const fieldWrapper = document.createElement("div");
+    fieldWrapper.className = "form-field";
+    
+    const label = document.createElement("label");
+    label.textContent = field.label + (field.required ? " *" : "");
+    fieldWrapper.appendChild(label);
+    
+    let inputEl;
+    if (field.type === "select" && field.options) {
+      inputEl = document.createElement("select");
+      inputEl.name = field.name;
+      inputEl.required = field.required || false;
+      
+      const emptyOption = document.createElement("option");
+      emptyOption.value = "";
+      emptyOption.textContent = "Выберите...";
+      inputEl.appendChild(emptyOption);
+      
+      field.options.forEach((option) => {
+        const opt = document.createElement("option");
+        opt.value = option;
+        opt.textContent = option;
+        inputEl.appendChild(opt);
+      });
+    } else if (field.type === "number") {
+      inputEl = document.createElement("input");
+      inputEl.type = "number";
+      inputEl.name = field.name;
+      inputEl.required = field.required || false;
+    } else {
+      inputEl = document.createElement("input");
+      inputEl.type = "text";
+      inputEl.name = field.name;
+      inputEl.required = field.required || false;
+    }
+    
+    fieldWrapper.appendChild(inputEl);
+    formEl.appendChild(fieldWrapper);
+  });
+  
+  const submitBtn = document.createElement("button");
+  submitBtn.type = "submit";
+  submitBtn.textContent = "Отправить";
+  submitBtn.className = "form-submit-btn";
+  formEl.appendChild(submitBtn);
+  
+  formEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const formDataObj = new FormData(formEl);
+    const values = {};
+    formDataObj.forEach((value, key) => {
+      values[key] = value;
+    });
+    
+    // Формируем текстовое представление ответа
+    const formattedValues = formData.fields.map((field) => {
+      return field.label + ": " + (values[field.name] || "не указано");
+    }).join("\n");
+    
+    // Скрываем форму
+    item.remove();
+    
+    // Отправляем ответ
+    await ask(formattedValues);
+  });
+  
+  item.appendChild(formEl);
+  chat.appendChild(item);
+  chat.scrollTop = chat.scrollHeight;
+}
+
 function renderMessages(messages) {
   history.length = 0;
   chat.innerHTML = "";
@@ -90,8 +179,17 @@ async function ask(text) {
     if (!response.ok) {
       throw new Error(data.detail || "Не удалось получить ответ.");
     }
-    history.push({ role: "assistant", content: data.answer });
-    addMessage(data.answer, "bot");
+    // Добавляем текстовый ответ, если он есть
+    if (data.answer) {
+      history.push({ role: "assistant", content: data.answer });
+      addMessage(data.answer, "bot");
+    }
+    
+    // Добавляем форму, если она есть
+    if (data.form) {
+      addForm(data.form);
+    }
+    
     await refreshChats();
   } catch (error) {
     addMessage(error.message, "error");

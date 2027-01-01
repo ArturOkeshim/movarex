@@ -239,8 +239,12 @@ def clear_history() -> dict[str, bool]:
     return {"ok": True}
 
 
+
+
 @app.post("/api/chat")
-def chat(payload: ChatRequest) -> dict[str, str]:
+def chat(payload: ChatRequest) -> dict:
+    from app.forms import parse_form, extract_text_without_form
+    
     history = [
         {"role": item.role, "content": item.content.strip()}
         for item in payload.messages
@@ -269,6 +273,10 @@ def chat(payload: ChatRequest) -> dict[str, str]:
     if not answer:
         raise HTTPException(status_code=502, detail="Модель вернула пустой ответ.")
 
+    # Проверяем, есть ли форма в ответе
+    form = parse_form(answer)
+    text_without_form = extract_text_without_form(answer) if form else answer
+
     history.append({"role": "assistant", "content": answer})
     store = load_store()
     current = get_chat(store, payload.chat_id)
@@ -278,4 +286,9 @@ def chat(payload: ChatRequest) -> dict[str, str]:
     store["active_id"] = current["id"]
     save_store(store)
 
-    return {"answer": answer}
+    # Возвращаем ответ с формой, если она есть
+    result = {"answer": text_without_form}
+    if form:
+        result["form"] = form
+    
+    return result
