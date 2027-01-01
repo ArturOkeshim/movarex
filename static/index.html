@@ -4,33 +4,39 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MOVAREX — консультант Longevity Combo</title>
-  <link rel="stylesheet" href="/static/styles.css?v=5" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
 </head>
 <body>
-  <div class="page">
-    <header class="header">
-      <div>
-        <p class="brand">MOVAREX</p>
-        <h1>Longevity Combo</h1>
-        <p class="subtitle">Пошаговая программа занятий и ответы по аппарату</p>
-      </div>
+  <div class="shell">
+    <aside class="sidebar">
       <button type="button" id="newChat" class="new-chat-btn">Новый чат</button>
-    </header>
+      <div class="chat-list" id="chatList"></div>
+    </aside>
 
-    <main class="chat" id="chat">
-    </main>
+    <div class="page">
+      <header class="header">
+        <div>
+          <p class="brand">MOVAREX</p>
+          <h1>Longevity Combo</h1>
+          <p class="subtitle">Пошаговая программа занятий и ответы по аппарату</p>
+        </div>
+      </header>
 
-    <div class="hints">
-      <button type="button" data-hint="Болит поясница. Аппарат Longevity Combo уже есть, в комплекте стопы и накладка на живот.">Болит поясница</button>
-      <button type="button" data-hint="Какие режимы есть у Longevity Combo и чем они отличаются?">Какие есть режимы</button>
-      <button type="button" data-hint="Куда можно ставить накладку на живот и поясницу?">Куда ставить накладку</button>
+      <main class="chat" id="chat">
+      </main>
+
+      <div class="hints">
+        <button type="button" data-hint="Болит поясница. Аппарат Longevity Combo уже есть, в комплекте стопы и накладка на живот.">Болит поясница</button>
+        <button type="button" data-hint="Какие режимы есть у Longevity Combo и чем они отличаются?">Какие есть режимы</button>
+        <button type="button" data-hint="Куда можно ставить накладку на живот и поясницу?">Куда ставить накладку</button>
+      </div>
+
+      <form class="composer" id="form">
+        <textarea id="input" rows="2" placeholder="Опишите задачу или вопрос по аппарату" required></textarea>
+        <button type="submit" id="send">Отправить</button>
+      </form>
     </div>
-
-    <form class="composer" id="form">
-      <textarea id="input" rows="2" placeholder="Опишите задачу или вопрос по аппарату" required></textarea>
-      <button type="submit" id="send">Отправить</button>
-    </form>
   </div>
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

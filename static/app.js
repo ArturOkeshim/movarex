@@ -3,7 +3,9 @@ const form = document.getElementById("form");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
 const newChatBtn = document.getElementById("newChat");
+const chatList = document.getElementById("chatList");
 const history = [];
+let activeChatId = null;
 let knownRevision = null;
 let reloadWhenIdle = false;
 
@@ -19,6 +21,56 @@ function addMessage(text, kind) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+function renderMessages(messages) {
+  history.length = 0;
+  chat.innerHTML = "";
+  addMessage(initialMessage, "bot");
+  for (const msg of messages || []) {
+    history.push(msg);
+    addMessage(msg.content, msg.role === "user" ? "user" : "bot");
+  }
+}
+
+function renderChatList(chats, selectedId) {
+  chatList.replaceChildren();
+  for (const item of chats || []) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chat-list-item" + (item.id === selectedId ? " active" : "");
+    button.textContent = item.title || "Новый чат";
+    button.addEventListener("click", () => selectChat(item.id));
+    chatList.appendChild(button);
+  }
+}
+
+async function refreshChats() {
+  const response = await fetch("/api/chats", { cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || "Не удалось загрузить список чатов.");
+  }
+  activeChatId = data.active_id;
+  renderChatList(data.chats || [], activeChatId);
+  return data;
+}
+
+async function selectChat(chatId) {
+  if (!chatId || chatId === activeChatId || send.disabled) return;
+  const response = await fetch(`/api/chats/${chatId}/select`, {
+    method: "POST",
+    cache: "no-store",
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    addMessage(data.detail || "Не удалось открыть чат.", "error");
+    return;
+  }
+  activeChatId = data.active_id;
+  renderMessages(data.messages || []);
+  await refreshChats();
+  input.focus();
+}
+
 async function ask(text) {
   const question = text.trim();
   if (!question) return;
@@ -32,7 +84,7 @@ async function ask(text) {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history }),
+      body: JSON.stringify({ messages: history, chat_id: activeChatId }),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -40,6 +92,7 @@ async function ask(text) {
     }
     history.push({ role: "assistant", content: data.answer });
     addMessage(data.answer, "bot");
+    await refreshChats();
   } catch (error) {
     addMessage(error.message, "error");
   } finally {
@@ -82,39 +135,29 @@ document.querySelectorAll("[data-hint]").forEach((button) => {
 });
 
 newChatBtn.addEventListener("click", async () => {
-  if (!confirm("Начать новый чат? Текущая история будет очищена.")) return;
-  
+  if (send.disabled) return;
   try {
-    const response = await fetch("/api/clear", { method: "POST", cache: "no-store" });
-    if (!response.ok) throw new Error("Не удалось очистить историю.");
-    
-    // Очищаем локальную историю и интерфейс
-    history.length = 0;
-    chat.innerHTML = "";
-    addMessage(initialMessage, "bot");
+    const response = await fetch("/api/chats", { method: "POST", cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Не удалось создать чат.");
+    activeChatId = data.active_id;
+    renderMessages(data.messages || []);
+    await refreshChats();
+    input.focus();
   } catch (error) {
     alert("Ошибка: " + error.message);
   }
 });
 
-// Загружаем историю при загрузке страницы
 async function loadHistory() {
-  // Сначала показываем приветственное сообщение
-  addMessage(initialMessage, "bot");
-  
   try {
-    const response = await fetch("/api/history", { cache: "no-store" });
-    const data = await response.json();
-    
-    if (data.messages && data.messages.length > 0) {
-      // Восстанавливаем историю
-      data.messages.forEach((msg) => {
-        history.push(msg);
-        const kind = msg.role === "user" ? "user" : "bot";
-        addMessage(msg.content, kind);
-      });
-    }
+    const data = await refreshChats();
+    const historyResponse = await fetch("/api/history", { cache: "no-store" });
+    const historyData = await historyResponse.json();
+    renderMessages(historyData.messages || []);
+    activeChatId = data.active_id;
   } catch (error) {
+    renderMessages([]);
     console.error("Не удалось загрузить историю:", error);
   }
 }

@@ -270,9 +270,13 @@ def fetch_text(url: str) -> str:
     return response.text
 
 
+def normalize_page_text(value: str) -> str:
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def assert_served_file(url: str, path: Path, label: str) -> None:
-    served = fetch_text(url)
-    disk = path.read_text(encoding="utf-8")
+    served = normalize_page_text(fetch_text(url))
+    disk = normalize_page_text(path.read_text(encoding="utf-8"))
     if served != disk:
         raise RepoError(f"{label} на сайте не совпадает с файлом на диске.")
 
@@ -355,11 +359,11 @@ def verify_edit(files: list[str]) -> list[str]:
         styles_url = versioned_asset(page, "styles.css")
         if not script_url or not styles_url:
             raise RepoError("В index.html нет версии для app.js или styles.css.")
-        script = fetch_text(f"{base}{script_url}")
-        styles = fetch_text(f"{base}{styles_url}")
-        if script != (ROOT / "static" / "app.js").read_text(encoding="utf-8"):
+        script = normalize_page_text(fetch_text(f"{base}{script_url}"))
+        styles = normalize_page_text(fetch_text(f"{base}{styles_url}"))
+        if script != normalize_page_text((ROOT / "static" / "app.js").read_text(encoding="utf-8")):
             raise RepoError("Отданный app.js не совпадает с файлом на диске.")
-        if styles != (ROOT / "static" / "styles.css").read_text(encoding="utf-8"):
+        if styles != normalize_page_text((ROOT / "static" / "styles.css").read_text(encoding="utf-8")):
             raise RepoError("Отданный styles.css не совпадает с файлом на диске.")
         check_page_ids(page, script)
         checked.append("новые файлы страницы отдаются")
@@ -373,15 +377,22 @@ def verify_edit(files: list[str]) -> list[str]:
             payload = history.json()
             if not isinstance(payload.get("messages"), list):
                 raise RepoError("/api/history вернул неожиданный ответ.")
+            chats = httpx2.get(f"{base}/api/chats", timeout=5, trust_env=False)
+            if chats.status_code != 200:
+                raise RepoError(f"/api/chats не ответил: HTTP {chats.status_code}")
+            chats_payload = chats.json()
+            if not isinstance(chats_payload.get("chats"), list):
+                raise RepoError("/api/chats вернул неожиданный ответ.")
             checked.append("/api/history отвечает")
+            checked.append("список чатов открывается")
 
     if manage_static:
         manage_base = manage_base_url()
         manage_page = fetch_text(f"{manage_base}/")
         assert_served_file(f"{manage_base}/", ROOT / "static" / "manage.html", "Страница чата правок")
         script_url = versioned_asset(manage_page, "manage.js") or "/static/manage.js"
-        manage_script = fetch_text(f"{manage_base}{script_url}")
-        if manage_script != (ROOT / "static" / "manage.js").read_text(encoding="utf-8"):
+        manage_script = normalize_page_text(fetch_text(f"{manage_base}{script_url}"))
+        if manage_script != normalize_page_text((ROOT / "static" / "manage.js").read_text(encoding="utf-8")):
             raise RepoError("Отданный manage.js не совпадает с файлом на диске.")
         check_page_ids(manage_page, manage_script)
         checked.append("страница чата правок совпадает с файлами")

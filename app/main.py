@@ -1,5 +1,7 @@
 import json
 import os
+import time
+import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -31,21 +33,22 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(default_factory=list)
+    chat_id: str | None = None
 
 
-def load_history() -> list[dict[str, str]]:
-    """Загружает историю чата из файла."""
-    if not HISTORY_FILE.exists():
-        return []
-    try:
-        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            payload = json.load(f)
-    except (OSError, json.JSONDecodeError):
-        return []
-    if not isinstance(payload, list):
+def now_ts() -> float:
+    return time.time()
+
+
+def new_chat_id() -> str:
+    return uuid.uuid4().hex
+
+
+def clean_messages(raw: object) -> list[dict[str, str]]:
+    if not isinstance(raw, list):
         return []
     messages: list[dict[str, str]] = []
-    for item in payload:
+    for item in raw:
         if not isinstance(item, dict):
             continue
         role = item.get("role")
@@ -55,10 +58,95 @@ def load_history() -> list[dict[str, str]]:
     return messages
 
 
-def save_history(history: list[dict[str, str]]) -> None:
-    """Сохраняет историю чата в файл."""
-    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(history, f, ensure_ascii=False, indent=2)
+def chat_title(messages: list[dict[str, str]]) -> str:
+    for item in messages:
+        if item["role"] == "user":
+            text = " ".join(item["content"].split())
+            return text[:48] + ("…" if len(text) > 48 else "")
+    return "Новый чат"
+
+
+def empty_chat() -> dict:
+    stamp = now_ts()
+    return {
+        "id": new_chat_id(),
+        "title": "Новый чат",
+        "updated_at": stamp,
+        "messages": [],
+    }
+
+
+def migrate_store(payload: object) -> dict:
+    if isinstance(payload, list):
+        chat = empty_chat()
+        chat["messages"] = clean_messages(payload)
+        chat["title"] = chat_title(chat["messages"])
+        return {"active_id": chat["id"], "chats": [chat]}
+    if not isinstance(payload, dict):
+        chat = empty_chat()
+        return {"active_id": chat["id"], "chats": [chat]}
+
+    chats: list[dict] = []
+    for item in payload.get("chats") or []:
+        if not isinstance(item, dict):
+            continue
+        chat_id = item.get("id")
+        if not isinstance(chat_id, str) or not chat_id:
+            continue
+        messages = clean_messages(item.get("messages"))
+        title = item.get("title")
+        if not isinstance(title, str) or not title.strip():
+            title = chat_title(messages)
+        updated = item.get("updated_at")
+        chats.append(
+            {
+                "id": chat_id,
+                "title": title,
+                "updated_at": float(updated) if isinstance(updated, (int, float)) else now_ts(),
+                "messages": messages,
+            }
+        )
+    if not chats:
+        chats = [empty_chat()]
+    active_id = payload.get("active_id")
+    if not isinstance(active_id, str) or active_id not in {chat["id"] for chat in chats}:
+        active_id = chats[0]["id"]
+    return {"active_id": active_id, "chats": chats}
+
+
+def load_store() -> dict:
+    if not HISTORY_FILE.exists():
+        store = migrate_store(None)
+        save_store(store)
+        return store
+    try:
+        payload = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        payload = None
+    store = migrate_store(payload)
+    if payload != store:
+        save_store(store)
+    return store
+
+
+def save_store(store: dict) -> None:
+    HISTORY_FILE.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def get_chat(store: dict, chat_id: str | None = None) -> dict:
+    wanted = chat_id or store["active_id"]
+    for chat in store["chats"]:
+        if chat["id"] == wanted:
+            return chat
+    raise HTTPException(status_code=404, detail="Чат не найден.")
+
+
+def public_chats(store: dict) -> list[dict[str, str | float]]:
+    chats = sorted(store["chats"], key=lambda item: item["updated_at"], reverse=True)
+    return [
+        {"id": chat["id"], "title": chat["title"], "updated_at": chat["updated_at"]}
+        for chat in chats
+    ]
 
 
 def get_client() -> OpenAI:
@@ -104,16 +192,50 @@ def revision() -> dict[str, str]:
     }
 
 
+@app.get("/api/chats")
+def list_chats() -> dict:
+    store = load_store()
+    return {"active_id": store["active_id"], "chats": public_chats(store)}
+
+
+@app.post("/api/chats")
+def create_chat() -> dict:
+    store = load_store()
+    current = get_chat(store)
+    if not current["messages"]:
+        store["active_id"] = current["id"]
+        save_store(store)
+        return {"active_id": current["id"], "chat": {"id": current["id"], "title": current["title"]}, "messages": []}
+    chat = empty_chat()
+    store["chats"].append(chat)
+    store["active_id"] = chat["id"]
+    save_store(store)
+    return {"active_id": chat["id"], "chat": {"id": chat["id"], "title": chat["title"]}, "messages": []}
+
+
+@app.post("/api/chats/{chat_id}/select")
+def select_chat(chat_id: str) -> dict:
+    store = load_store()
+    chat = get_chat(store, chat_id)
+    store["active_id"] = chat["id"]
+    save_store(store)
+    return {"active_id": chat["id"], "messages": chat["messages"]}
+
+
 @app.get("/api/history")
 def get_history() -> dict[str, list[dict[str, str]]]:
-    """Возвращает сохранённую историю чата."""
-    return {"messages": load_history()}
+    store = load_store()
+    return {"messages": get_chat(store)["messages"]}
 
 
 @app.post("/api/clear")
 def clear_history() -> dict[str, bool]:
-    """Очищает историю чата."""
-    save_history([])
+    store = load_store()
+    chat = get_chat(store)
+    chat["messages"] = []
+    chat["title"] = "Новый чат"
+    chat["updated_at"] = now_ts()
+    save_store(store)
     return {"ok": True}
 
 
@@ -146,9 +268,14 @@ def chat(payload: ChatRequest) -> dict[str, str]:
     answer = (completion.choices[0].message.content or "").strip()
     if not answer:
         raise HTTPException(status_code=502, detail="Модель вернула пустой ответ.")
-    
-    # Сохраняем обновлённую историю
+
     history.append({"role": "assistant", "content": answer})
-    save_history(history)
-    
+    store = load_store()
+    current = get_chat(store, payload.chat_id)
+    current["messages"] = history
+    current["title"] = chat_title(history)
+    current["updated_at"] = now_ts()
+    store["active_id"] = current["id"]
+    save_store(store)
+
     return {"answer": answer}
