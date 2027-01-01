@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.knowledge import load_knowledge
 from app.prompt import SYSTEM_PROMPT
+from app.revision import files_revision
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -38,18 +39,26 @@ def load_history() -> list[dict[str, str]]:
         return []
     try:
         with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
+            payload = json.load(f)
+    except (OSError, json.JSONDecodeError):
         return []
+    if not isinstance(payload, list):
+        return []
+    messages: list[dict[str, str]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role in {"user", "assistant"} and isinstance(content, str) and content.strip():
+            messages.append({"role": role, "content": content})
+    return messages
 
 
 def save_history(history: list[dict[str, str]]) -> None:
     """Сохраняет историю чата в файл."""
-    try:
-        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-            json.dump(history, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump(history, f, ensure_ascii=False, indent=2)
 
 
 def get_client() -> OpenAI:
@@ -67,7 +76,10 @@ def get_client() -> OpenAI:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(
+        STATIC_DIR / "index.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/health")
@@ -76,6 +88,19 @@ def health() -> dict[str, str | bool]:
         "ok": True,
         "model": os.getenv("VSEGPT_MODEL", "deepseek/deepseek-chat"),
         "has_api_key": bool(os.getenv("VSEGPT_API_KEY", "").strip()),
+    }
+
+
+@app.get("/api/revision")
+def revision() -> dict[str, str]:
+    return {
+        "revision": files_revision(
+            [
+                STATIC_DIR / "index.html",
+                STATIC_DIR / "app.js",
+                STATIC_DIR / "styles.css",
+            ]
+        )
     }
 
 

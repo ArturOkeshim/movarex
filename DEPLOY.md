@@ -55,14 +55,26 @@ HTTP_PROXY=http://LOGIN:PASSWORD@host:port
 
 CHAT_HEALTH_URL=http://127.0.0.1:18471/api/health
 CHAT_RESTART_COMMAND=sudo /bin/systemctl restart movarex-chat
+MANAGE_HEALTH_URL=http://127.0.0.1:18472/api/health
+MANAGE_RESTART_COMMAND=sudo /bin/systemctl restart movarex-manage
 GIT_PUSH=1
+```
+
+Пользователю `movarex` нужно право без пароля перезапускать оба сервиса:
+
+```bash
+movarex ALL=(root) NOPASSWD: /bin/systemctl restart movarex-chat, /bin/systemctl restart movarex-manage
 ```
 
 Если прокси задаётся отдельными полями, вместо `HTTPS_PROXY` и `HTTP_PROXY` укажите `PROXY_HOST`, `PROXY_PORT`, `PROXY_USER` и `PROXY_PASSWORD`.
 
 ## 3. systemd
 
+Сначала создайте отдельный домашний каталог сервисов, чтобы `.bash_history`, `.cache` и похожие файлы не появлялись в `/opt/movarex`:
+
 ```bash
+mkdir -p /var/lib/movarex
+chown movarex:movarex /var/lib/movarex
 cp /opt/movarex/deploy/movarex-chat.service /etc/systemd/system/movarex-chat.service
 cp /opt/movarex/deploy/movarex-manage.service /etc/systemd/system/movarex-manage.service
 systemctl daemon-reload
@@ -71,6 +83,8 @@ systemctl enable --now movarex-manage
 systemctl status movarex-chat
 systemctl status movarex-manage
 ```
+
+Если сервисы уже работают, после копирования новых unit-файлов выполните `systemctl daemon-reload` и перезапустите оба сервиса.
 
 Проверка:
 

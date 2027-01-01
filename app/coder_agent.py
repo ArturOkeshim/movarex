@@ -1,9 +1,15 @@
+import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx2
-from pydantic_ai import Agent
-from pydantic_ai.messages import ModelMessage
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import (
+    FunctionToolCallEvent,
+    ModelMessage,
+    PartStartEvent,
+)
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai_harness.coder import Coder
@@ -16,6 +22,13 @@ ROOT = Path(__file__).resolve().parent.parent
 CODER_INSTRUCTIONS = """
 You edit the MOVAREX project for a non-technical owner.
 Read the relevant files, make the requested change, and answer in Russian.
+A change is complete only when related files are updated too:
+- add new history, log, cache, or data files to .gitignore;
+- after static/app.js, static/manage.js, or static/styles.css changes, bump the version query in static/index.html or static/manage.html;
+- document a new setting in .env.example and DEPLOY.md;
+- reflect a service start change in deploy/ and DEPLOY.md.
+Before finishing, check git status and do not leave chat history, cache, or secrets among the changed files.
+Runtime files of the edit chat live in data/ and are already gitignored.
 Do not commit, push, revert, or restart services.
 Do not read or edit .env.
 """.strip()
@@ -61,15 +74,84 @@ def build_agent() -> Agent:
     )
 
 
-def run_coder(message: str, history: list[ModelMessage]) -> tuple[str, list[ModelMessage]]:
+def tool_args(raw: object) -> dict:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return {}
+        if isinstance(parsed, dict):
+            return parsed
+    return {}
+
+
+def short_text(value: object, limit: int = 80) -> str:
+    text = " ".join(str(value).split())
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1] + "…"
+
+
+def describe_tool_call(tool_name: str, args: dict) -> str:
+    path = short_text(args.get("path") or args.get("file_path") or "")
+    if tool_name == "read_file":
+        return f"Читает файл {path}" if path else "Читает файл"
+    if tool_name == "write_file":
+        return f"Записывает файл {path}" if path else "Записывает файл"
+    if tool_name == "edit_file":
+        return f"Правит файл {path}" if path else "Правит файл"
+    if tool_name == "list_files":
+        return f"Смотрит список файлов {path}" if path and path != "." else "Смотрит список файлов"
+    if tool_name == "grep":
+        pattern = short_text(args.get("pattern") or "")
+        if pattern and path and path != ".":
+            return f"Ищет «{pattern}» в {path}"
+        if pattern:
+            return f"Ищет «{pattern}»"
+        return "Ищет по проекту"
+    if tool_name in {"shell", "run_command"}:
+        command = short_text(args.get("command") or "")
+        return f"Выполняет команду: {command}" if command else "Выполняет команду"
+    return f"Делает шаг: {tool_name}"
+
+
+def describe_event(event: object) -> str | None:
+    if isinstance(event, FunctionToolCallEvent):
+        if event.args_valid is False:
+            return None
+        return describe_tool_call(event.part.tool_name, tool_args(event.part.args))
+    if isinstance(event, PartStartEvent) and getattr(event.part, "part_kind", "") == "thinking":
+        return "Агент думает"
+    return None
+
+
+def run_coder(
+    message: str,
+    history: list[ModelMessage],
+    on_progress: Callable[[str], None] | None = None,
+) -> tuple[str, list[ModelMessage]]:
     agent = build_agent()
     prompt = (
         "Владелец проекта написал:\n"
         f"{message}\n\n"
-        "Если это просьба изменить программу, внеси правку. "
+        "Если это просьба изменить программу, внеси правку и обнови связанные файлы: "
+        ".gitignore, версию статики в index.html, .env.example, DEPLOY.md или deploy/, если это нужно. "
         "Если это вопрос, ответь по текущему коду. "
         "В конце коротко напиши по-русски, что сделано."
     )
-    result = agent.run_sync(prompt, message_history=history or None)
+
+    async def handle_events(_ctx: RunContext, events) -> None:
+        async for event in events:
+            line = describe_event(event)
+            if line and on_progress:
+                on_progress(line)
+
+    result = agent.run_sync(
+        prompt,
+        message_history=history or None,
+        event_stream_handler=handle_events if on_progress else None,
+    )
     answer = str(result.output).strip() or "Правка закончена."
     return answer, list(result.all_messages())

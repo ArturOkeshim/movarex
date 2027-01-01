@@ -4,6 +4,8 @@ const input = document.getElementById("input");
 const send = document.getElementById("send");
 const newChatBtn = document.getElementById("newChat");
 const history = [];
+let knownRevision = null;
+let reloadWhenIdle = false;
 
 const initialMessage = `Здравствуйте. Я помогу собрать программу занятий на Longevity Combo: какие накладки поставить, какой режим выбрать и как начать.
 
@@ -43,6 +45,30 @@ async function ask(text) {
   } finally {
     send.disabled = false;
     input.focus();
+    if (reloadWhenIdle && !input.value.trim()) {
+      location.reload();
+    }
+  }
+}
+
+async function checkRevision() {
+  try {
+    const response = await fetch("/api/revision", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!data || typeof data.revision !== "string" || !data.revision) return;
+    if (knownRevision === null) {
+      knownRevision = data.revision;
+      return;
+    }
+    if (data.revision === knownRevision) return;
+    if (send.disabled || input.value.trim()) {
+      reloadWhenIdle = true;
+      return;
+    }
+    location.reload();
+  } catch (error) {
+    return;
   }
 }
 
@@ -59,7 +85,7 @@ newChatBtn.addEventListener("click", async () => {
   if (!confirm("Начать новый чат? Текущая история будет очищена.")) return;
   
   try {
-    const response = await fetch("/api/clear", { method: "POST" });
+    const response = await fetch("/api/clear", { method: "POST", cache: "no-store" });
     if (!response.ok) throw new Error("Не удалось очистить историю.");
     
     // Очищаем локальную историю и интерфейс
@@ -77,7 +103,7 @@ async function loadHistory() {
   addMessage(initialMessage, "bot");
   
   try {
-    const response = await fetch("/api/history");
+    const response = await fetch("/api/history", { cache: "no-store" });
     const data = await response.json();
     
     if (data.messages && data.messages.length > 0) {
@@ -94,3 +120,5 @@ async function loadHistory() {
 }
 
 loadHistory();
+checkRevision();
+setInterval(checkRevision, 5000);

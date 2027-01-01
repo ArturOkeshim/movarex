@@ -96,6 +96,11 @@ body {
 .message.bot { background: var(--bot); align-self: flex-start; }
 .message.user { background: var(--user); align-self: flex-end; }
 .message.error { background: #f8e8e4; align-self: flex-start; }
+.message.progress ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.message.progress li { margin: 4px 0; }
 
 .hints {
   display: flex;
