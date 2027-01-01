@@ -217,6 +217,11 @@ def run_job(job_id: str, message: str) -> None:
         remember_answer(answer, "bot")
     except Exception as exc:
         answer = str(exc)
+        if "DeferredToolRequests" in answer:
+            answer = (
+                "Правка остановилась: агент запросил подтверждение команды, "
+                "а чат правок такие подтверждения не спрашивает. Повторите запрос."
+            )
         set_job(job_id, status="error", answer=answer)
         remember_answer(answer, "error")
 

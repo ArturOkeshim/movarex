@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx2
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.capabilities import HandleDeferredToolCalls
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     ModelMessage,
@@ -12,12 +13,17 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
+from pydantic_ai.tools import DeferredToolRequests, DeferredToolResults, ToolDenied
 from pydantic_ai_harness.coder import Coder
 from pydantic_ai_harness.permissions import PermissionRule, Permissions
 
 from app.proxy import proxy_url
 
 ROOT = Path(__file__).resolve().parent.parent
+DENIED_COMMAND = (
+    "Команда не выполнена: чат правок не подтверждает сложные или запрещённые команды. "
+    "Повтори более простой командой без $, обратных кавычек и нескольких строк."
+)
 
 CODER_INSTRUCTIONS = """
 You edit the MOVAREX project for a non-technical owner.
@@ -31,7 +37,16 @@ Before finishing, check git status and do not leave chat history, cache, or secr
 Runtime files of the edit chat live in data/ and are already gitignored.
 Do not commit, push, revert, or restart services.
 Do not read or edit .env.
+Use simple shell commands: no `$`, backticks, or multiline scripts.
+If a command is refused, retry with a simpler command.
 """.strip()
+
+
+def deny_deferred_calls(_ctx: RunContext, requests: DeferredToolRequests) -> DeferredToolResults:
+    return DeferredToolResults(
+        approvals={call.tool_call_id: ToolDenied(DENIED_COMMAND) for call in requests.approvals},
+        calls={call.tool_call_id: DENIED_COMMAND for call in requests.calls},
+    )
 
 
 def build_agent() -> Agent:
@@ -70,6 +85,7 @@ def build_agent() -> Agent:
                     PermissionRule("deny", command="systemctl", reason="Перезапуск делает чат правок."),
                 ],
             ),
+            HandleDeferredToolCalls(handler=deny_deferred_calls),
         ],
     )
 
