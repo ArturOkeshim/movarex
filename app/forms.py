@@ -2,6 +2,28 @@
 import re
 
 
+def split_options(raw: str) -> list[str]:
+    options: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for char in raw:
+        if char == "(":
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+        if char == "," and depth == 0:
+            option = "".join(current).strip()
+            if option:
+                options.append(option)
+            current = []
+            continue
+        current.append(char)
+    option = "".join(current).strip()
+    if option:
+        options.append(option)
+    return options
+
+
 def parse_form(text: str) -> dict | None:
     """Извлекает форму из ответа модели в формате ```FORM...```."""
     match = re.search(r'```FORM\s*\n(.*?)\n```', text, re.DOTALL)
@@ -33,10 +55,9 @@ def parse_form(text: str) -> dict | None:
             current_field["required"] = line[9:].strip().lower() == "true"
         elif current_field and line.startswith('options:'):
             options_str = line[8:].strip()
-            # Парсим [вариант1, вариант2, ...]
-            if options_str.startswith('[') and options_str.endswith(']'):
+            if options_str.startswith("[") and options_str.endswith("]"):
                 options_str = options_str[1:-1]
-                current_field["options"] = [opt.strip() for opt in options_str.split(',')]
+                current_field["options"] = split_options(options_str)
     
     if current_field:
         form["fields"].append(current_field)

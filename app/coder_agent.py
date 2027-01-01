@@ -32,7 +32,8 @@ A change is complete only when related files are updated too:
 - add new history, log, cache, or data files to .gitignore;
 - after static/app.js, static/manage.js, or static/styles.css changes, bump the version query in static/index.html or static/manage.html;
 - document a new setting in .env.example and DEPLOY.md;
-- reflect a service start change in deploy/ and DEPLOY.md.
+- reflect a service start change in deploy/ and DEPLOY.md;
+- if the change adds or alters a lasting part of the consultant, the page, the knowledge base, or the edit chat, update AGENTS.md so the next edit sees the current structure.
 Before finishing, check git status and do not leave chat history, cache, or secrets among the changed files.
 Runtime files of the edit chat live in data/ and are already gitignored.
 Do not commit, push, revert, or restart services.
@@ -153,7 +154,7 @@ def run_coder(
         "Владелец проекта написал:\n"
         f"{message}\n\n"
         "Если это просьба изменить программу, внеси правку и обнови связанные файлы: "
-        ".gitignore, версию статики в index.html, .env.example, DEPLOY.md или deploy/, если это нужно. "
+        ".gitignore, версию статики в index.html, .env.example, DEPLOY.md, deploy/ или AGENTS.md, если это нужно. "
         "Если это вопрос, ответь по текущему коду. "
         "В конце коротко напиши по-русски, что сделано."
     )

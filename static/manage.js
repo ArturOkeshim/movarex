@@ -14,27 +14,39 @@ let busy = false;
 function addMessage(text, kind) {
   const item = document.createElement("article");
   item.className = `message ${kind}`;
-  item.textContent = text;
+  const content = document.createElement("div");
+  content.className = "message-content";
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  content.appendChild(paragraph);
+  item.appendChild(content);
   chat.appendChild(item);
   chat.scrollTop = chat.scrollHeight;
   return item;
 }
 
+function lastSteps(steps) {
+  const lines = steps && steps.length ? steps : ["Принял запрос"];
+  return lines.slice(-5);
+}
+
 function renderSteps(pending, steps, titleText) {
   pending.replaceChildren();
+  const content = document.createElement("div");
+  content.className = "message-content";
   if (titleText) {
     const title = document.createElement("p");
     title.textContent = titleText;
-    pending.appendChild(title);
+    content.appendChild(title);
   }
   const list = document.createElement("ol");
-  const lines = steps && steps.length ? steps : ["Принял запрос"];
-  for (const step of lines) {
+  for (const step of lastSteps(steps)) {
     const item = document.createElement("li");
     item.textContent = step;
     list.appendChild(item);
   }
-  pending.appendChild(list);
+  content.appendChild(list);
+  pending.appendChild(content);
   chat.scrollTop = chat.scrollHeight;
 }
 
@@ -46,9 +58,10 @@ function renderProgress(pending, steps) {
 function renderFinished(pending, steps, answer, kind) {
   pending.className = `message ${kind} progress`;
   renderSteps(pending, steps, "");
+  const content = pending.querySelector(".message-content");
   const text = document.createElement("p");
   text.textContent = answer;
-  pending.appendChild(text);
+  content.appendChild(text);
   chat.scrollTop = chat.scrollHeight;
 }
 
@@ -205,12 +218,20 @@ function addLoginError(text) {
   error.textContent = text;
 }
 
+function resizeInput() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+}
+
+input.addEventListener("input", resizeInput);
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const message = input.value.trim();
   if (!message) return;
   addMessage(message, "user");
   input.value = "";
+  resizeInput();
   startJob("/api/jobs", { message });
 });
 

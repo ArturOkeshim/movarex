@@ -4,21 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MOVAREX — Longevity Combo</title>
-  <link rel="stylesheet" href="/static/styles.css?v=9" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
   <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
+  <div class="shell" id="shell">
+    <aside class="sidebar" id="sidebar">
       <button type="button" id="newChat" class="new-chat-btn">+ Новый чат</button>
       <div class="chat-list" id="chatList"></div>
     </aside>
 
     <div class="page">
       <header class="header">
-        <p class="brand">MOVAREX</p>
-        <h1>Longevity Combo</h1>
-        <p class="subtitle">Пошаговая программа занятий и ответы по аппарату</p>
+        <div>
+          <p class="brand">MOVAREX</p>
+          <h1>Longevity Combo</h1>
+          <p class="subtitle">Пошаговая программа занятий и ответы по аппарату</p>
+        </div>
+        <button type="button" id="sidebarToggle" class="sidebar-toggle" aria-label="Чаты">☰</button>
       </header>
 
       <main class="chat" id="chat"></main>
@@ -31,12 +34,12 @@
 
       <form class="composer" id="form">
         <div class="composer-inner">
-          <textarea id="input" rows="1" placeholder="Опишите задачу или вопрос по аппарату" required></textarea>
-          <button type="submit" id="send">Отправить</button>
+          <textarea id="input" rows="1" placeholder="Спросите что угодно по Longevity Combo" required></textarea>
+          <button type="submit" id="send" aria-label="Отправить">↑</button>
         </div>
       </form>
     </div>
   </div>
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>

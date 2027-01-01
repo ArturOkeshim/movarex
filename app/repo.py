@@ -40,6 +40,32 @@ def is_dirty() -> bool:
     return bool(result.stdout.strip())
 
 
+def assert_git_writable() -> None:
+    git_dir = ROOT / ".git"
+    if not git_dir.exists():
+        raise RepoError("Проект не является git-репозиторием.")
+
+    paths = [git_dir, git_dir / "objects"]
+    index = git_dir / "index"
+    if index.exists():
+        paths.append(index)
+    objects = git_dir / "objects"
+    if objects.is_dir():
+        paths.extend(path for path in objects.iterdir() if path.is_dir() and len(path.name) == 2)
+
+    blocked = [
+        str(path.relative_to(ROOT))
+        for path in paths
+        if path.exists() and not os.access(path, os.W_OK)
+    ]
+    if blocked:
+        shown = ", ".join(blocked[:5])
+        raise RepoError(
+            "Чат правок не может записывать в git: нет прав на "
+            f"{shown}. Каталог .git должен принадлежать пользователю сервиса movarex."
+        )
+
+
 def current_head() -> str:
     return run_git("rev-parse", "HEAD").stdout.strip()
 

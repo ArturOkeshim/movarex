@@ -4,6 +4,8 @@ const input = document.getElementById("input");
 const send = document.getElementById("send");
 const newChatBtn = document.getElementById("newChat");
 const chatList = document.getElementById("chatList");
+const shell = document.getElementById("shell");
+const sidebarToggle = document.getElementById("sidebarToggle");
 const history = [];
 let activeChatId = null;
 let knownRevision = null;
@@ -40,12 +42,133 @@ function addMessage(text, kind) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+function fieldOptions(field) {
+  return (field.options || []).map((option) => String(option).trim()).filter(Boolean);
+}
+
+function addOtherChoice(fieldWrapper, field) {
+  const otherRow = document.createElement("label");
+  otherRow.className = "choice-row";
+  const otherBox = document.createElement("input");
+  otherBox.type = "checkbox";
+  otherBox.name = field.name + "__other";
+  otherBox.value = "Другое";
+  const otherText = document.createElement("span");
+  otherText.textContent = "Другое";
+  otherRow.appendChild(otherBox);
+  otherRow.appendChild(otherText);
+  fieldWrapper.appendChild(otherRow);
+
+  const custom = document.createElement("input");
+  custom.type = "text";
+  custom.name = field.name + "__other_text";
+  custom.placeholder = "Напишите свой ответ";
+  custom.hidden = true;
+  fieldWrapper.appendChild(custom);
+
+  otherBox.addEventListener("change", () => {
+    custom.hidden = !otherBox.checked;
+    if (otherBox.checked) custom.focus();
+  });
+}
+
+function fieldWrapperFor(field, formEl) {
+  const fieldWrapper = document.createElement("div");
+  fieldWrapper.className = "form-field";
+
+  const label = document.createElement("div");
+  label.className = "form-label";
+  label.textContent = field.label + (field.required ? " *" : "");
+  fieldWrapper.appendChild(label);
+
+  const options = fieldOptions(field);
+  if (field.type === "select" && options.length && options.length <= 4) {
+    const list = document.createElement("div");
+    list.className = "choice-list";
+    options.forEach((option, index) => {
+      const row = document.createElement("label");
+      row.className = "choice-row";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.name = field.name;
+      box.value = option;
+      box.id = field.name + "-" + index;
+      const text = document.createElement("span");
+      text.textContent = option;
+      row.appendChild(box);
+      row.appendChild(text);
+      list.appendChild(row);
+    });
+    fieldWrapper.appendChild(list);
+  } else if (field.type === "select" && options.length) {
+    const inputEl = document.createElement("select");
+    inputEl.name = field.name;
+    inputEl.id = field.name;
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "Выберите...";
+    inputEl.appendChild(emptyOption);
+    options.forEach((option) => {
+      const opt = document.createElement("option");
+      opt.value = option;
+      opt.textContent = option;
+      inputEl.appendChild(opt);
+    });
+    const otherOption = document.createElement("option");
+    otherOption.value = "__other__";
+    otherOption.textContent = "Другое";
+    inputEl.appendChild(otherOption);
+    fieldWrapper.appendChild(inputEl);
+
+    const custom = document.createElement("input");
+    custom.type = "text";
+    custom.name = field.name + "__other_text";
+    custom.placeholder = "Напишите свой ответ";
+    custom.hidden = true;
+    fieldWrapper.appendChild(custom);
+    inputEl.addEventListener("change", () => {
+      custom.hidden = inputEl.value !== "__other__";
+      if (!custom.hidden) custom.focus();
+    });
+  } else {
+    const inputEl = document.createElement("input");
+    inputEl.type = field.type === "number" ? "number" : "text";
+    inputEl.name = field.name;
+    inputEl.id = field.name;
+    fieldWrapper.appendChild(inputEl);
+  }
+
+  if (!(field.type === "select" && options.length > 4)) {
+    addOtherChoice(fieldWrapper, field);
+  }
+
+  formEl.appendChild(fieldWrapper);
+}
+
+function readFieldValue(formEl, field) {
+  const otherBox = formEl.querySelector('[name="' + field.name + '__other"]');
+  const otherText = formEl.querySelector('[name="' + field.name + '__other_text"]');
+  const select = formEl.querySelector('select[name="' + field.name + '"]');
+  if (otherBox && otherBox.checked) {
+    return (otherText && otherText.value.trim()) || "";
+  }
+  if (select && select.value === "__other__") {
+    return (otherText && otherText.value.trim()) || "";
+  }
+  const boxes = [...formEl.querySelectorAll('input[type="checkbox"][name="' + field.name + '"]:checked')];
+  if (boxes.length) {
+    return boxes.map((box) => box.value).join(", ");
+  }
+  const inputEl = formEl.querySelector('[name="' + field.name + '"]');
+  return inputEl ? String(inputEl.value || "").trim() : "";
+}
+
 function addForm(formData) {
   const item = document.createElement("article");
   item.className = "message form-message";
   
   const content = document.createElement("div");
-  content.className = "message-content";
+  content.className = "message-content form-card";
   
   const title = document.createElement("div");
   title.className = "form-title";
@@ -63,44 +186,7 @@ function addForm(formData) {
   formEl.className = "dynamic-form";
   
   formData.fields.forEach((field) => {
-    const fieldWrapper = document.createElement("div");
-    fieldWrapper.className = "form-field";
-    
-    const label = document.createElement("label");
-    label.textContent = field.label + (field.required ? " *" : "");
-    fieldWrapper.appendChild(label);
-    
-    let inputEl;
-    if (field.type === "select" && field.options) {
-      inputEl = document.createElement("select");
-      inputEl.name = field.name;
-      inputEl.required = field.required || false;
-      
-      const emptyOption = document.createElement("option");
-      emptyOption.value = "";
-      emptyOption.textContent = "Выберите...";
-      inputEl.appendChild(emptyOption);
-      
-      field.options.forEach((option) => {
-        const opt = document.createElement("option");
-        opt.value = option;
-        opt.textContent = option;
-        inputEl.appendChild(opt);
-      });
-    } else if (field.type === "number") {
-      inputEl = document.createElement("input");
-      inputEl.type = "number";
-      inputEl.name = field.name;
-      inputEl.required = field.required || false;
-    } else {
-      inputEl = document.createElement("input");
-      inputEl.type = "text";
-      inputEl.name = field.name;
-      inputEl.required = field.required || false;
-    }
-    
-    fieldWrapper.appendChild(inputEl);
-    formEl.appendChild(fieldWrapper);
+    fieldWrapperFor(field, formEl);
   });
   
   const submitBtn = document.createElement("button");
@@ -111,21 +197,21 @@ function addForm(formData) {
   
   formEl.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const formDataObj = new FormData(formEl);
     const values = {};
-    formDataObj.forEach((value, key) => {
-      values[key] = value;
-    });
-    
-    // Формируем текстовое представление ответа
+    for (const field of formData.fields) {
+      const value = readFieldValue(formEl, field);
+      if (field.required && !value) {
+        alert("Заполните поле: " + field.label);
+        return;
+      }
+      values[field.name] = value;
+    }
+
     const formattedValues = formData.fields.map((field) => {
       return field.label + ": " + (values[field.name] || "не указано");
     }).join("\n");
-    
-    // Скрываем форму
+
     item.remove();
-    
-    // Отправляем ответ
     await ask(formattedValues);
   });
   
@@ -179,6 +265,7 @@ async function selectChat(chatId) {
   activeChatId = data.active_id;
   renderMessages(data.messages || []);
   await refreshChats();
+  shell.classList.remove("sidebar-open");
   input.focus();
 }
 
@@ -256,6 +343,10 @@ document.querySelectorAll("[data-hint]").forEach((button) => {
     input.value = button.dataset.hint;
     input.focus();
   });
+});
+
+sidebarToggle.addEventListener("click", () => {
+  shell.classList.toggle("sidebar-open");
 });
 
 newChatBtn.addEventListener("click", async () => {

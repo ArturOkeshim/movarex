@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MOVAREX — чат правок</title>
-  <link rel="stylesheet" href="/static/styles.css?v=6" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
-<body>
+<body class="manage-page">
   <div class="page">
     <header class="header">
       <div>
@@ -24,7 +24,9 @@
     <div id="workspace" hidden>
       <main class="chat" id="chat">
         <article class="message bot">
-          <p>Здравствуйте. Напишите, что поменять: текст на странице, правило ответа или программу занятий.</p>
+          <div class="message-content">
+            <p>Здравствуйте. Напишите, что поменять: текст на странице, правило ответа или программу занятий.</p>
+          </div>
         </article>
       </main>
 
@@ -33,11 +35,13 @@
       </div>
 
       <form class="composer" id="form">
-        <textarea id="input" rows="2" placeholder="Например: сделай подзаголовок короче" required></textarea>
-        <button type="submit" id="send">Отправить</button>
+        <div class="composer-inner">
+          <textarea id="input" rows="1" placeholder="Например: сделай подзаголовок короче" required></textarea>
+          <button type="submit" id="send" aria-label="Отправить">↑</button>
+        </div>
       </form>
     </div>
   </div>
-  <script src="/static/manage.js?v=4"></script>
+  <script src="/static/manage.js?v=5"></script>
 </body>
 </html>

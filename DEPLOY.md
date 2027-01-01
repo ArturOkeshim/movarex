@@ -27,6 +27,15 @@ git pull
 
 Для чата правок `/opt/movarex` должен быть git-клоном, и `git push` в GitHub должен проходить с этого сервера.
 
+Сервисы работают от пользователя `movarex`. Если `git clone`, `git pull`, `git reset` или другую команду git выполняли от root, сразу верните владельца:
+
+```bash
+chown -R movarex:movarex /opt/movarex
+chmod 600 /opt/movarex/.env
+```
+
+Иначе чат правок падает с ошибкой `insufficient permission for adding an object to repository database .git/objects`.
+
 ## 2. Окружение и ключи
 
 Нужны Python 3.11 или новее.
@@ -124,6 +133,8 @@ systemctl reload nginx
 ```bash
 cd /opt/movarex
 git pull
+chown -R movarex:movarex /opt/movarex
+chmod 600 /opt/movarex/.env
 .venv/bin/pip install -r requirements.txt
 systemctl restart movarex-chat
 systemctl restart movarex-manage

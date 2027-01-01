@@ -26,6 +26,7 @@ from app.manage_store import (
 )
 from app.repo import (
     RepoError,
+    assert_git_writable,
     changed_files,
     commit_changes,
     current_head,
@@ -107,7 +108,7 @@ def add_step(job_id: str, text: str) -> None:
         if steps and steps[-1] == line:
             return
         steps.append(line)
-        job["steps"] = steps[-30:]
+        job["steps"] = steps[-5:]
         persist_jobs()
 
 
@@ -118,6 +119,8 @@ def remember_answer(answer: str, kind: str) -> None:
 def apply_edit(job_id: str, message: str) -> tuple[str, bool]:
     global _history
 
+    add_step(job_id, "Проверяю, что git доступен для записи")
+    assert_git_writable()
     add_step(job_id, "Проверяю, что в проекте нет незакоммиченных файлов")
     if is_dirty():
         raise RepoError("В проекте есть незакоммиченные изменения. Сначала сохраните или уберите их.")
@@ -170,6 +173,7 @@ def apply_edit(job_id: str, message: str) -> tuple[str, bool]:
 
 def apply_revert(job_id: str) -> tuple[str, bool]:
     add_step(job_id, "Проверяю, что откат сейчас возможен")
+    assert_git_writable()
     if is_dirty():
         raise RepoError("В проекте есть незакоммиченные изменения. Откат сейчас недоступен.")
 
@@ -221,6 +225,11 @@ def run_job(job_id: str, message: str) -> None:
             answer = (
                 "Правка остановилась: агент запросил подтверждение команды, "
                 "а чат правок такие подтверждения не спрашивает. Повторите запрос."
+            )
+        elif "insufficient permission" in answer and ".git/objects" in answer:
+            answer = (
+                "Чат правок не смог записать в git: нет прав на каталог .git. "
+                "На сервере этот каталог должен принадлежать пользователю movarex."
             )
         set_job(job_id, status="error", answer=answer)
         remember_answer(answer, "error")
