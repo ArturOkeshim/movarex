@@ -9,3 +9,6 @@ __pycache__/
 .vscode/
 data/
 .pydantic-ai-harness/
+.bash_history
+.python_history
+.cache/
