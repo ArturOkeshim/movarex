@@ -9,6 +9,14 @@ let activeChatId = null;
 let knownRevision = null;
 let reloadWhenIdle = false;
 
+// Настройка marked для безопасного рендеринга
+marked.setOptions({
+  breaks: true,
+  gfm: true,
+  sanitize: false,
+  smartLists: true,
+});
+
 const initialMessage = `Здравствуйте. Я помогу собрать программу занятий на Longevity Combo: какие накладки поставить, какой режим выбрать и как начать.
 
 Можно сразу написать, что беспокоит, например: «болит поясница, аппарат уже есть, есть стопы и накладка на живот».`;
@@ -16,7 +24,18 @@ const initialMessage = `Здравствуйте. Я помогу собрать
 function addMessage(text, kind) {
   const item = document.createElement("article");
   item.className = `message ${kind}`;
-  item.textContent = text;
+  
+  const content = document.createElement("div");
+  content.className = "message-content";
+  
+  // Рендерим markdown
+  if (kind === "bot" || kind === "error") {
+    content.innerHTML = marked.parse(text);
+  } else {
+    content.textContent = text;
+  }
+  
+  item.appendChild(content);
   chat.appendChild(item);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -25,14 +44,19 @@ function addForm(formData) {
   const item = document.createElement("article");
   item.className = "message form-message";
   
-  const title = document.createElement("h3");
+  const content = document.createElement("div");
+  content.className = "message-content";
+  
+  const title = document.createElement("div");
+  title.className = "form-title";
   title.textContent = formData.title;
-  item.appendChild(title);
+  content.appendChild(title);
   
   if (formData.description) {
-    const desc = document.createElement("p");
+    const desc = document.createElement("div");
+    desc.className = "form-description";
     desc.textContent = formData.description;
-    item.appendChild(desc);
+    content.appendChild(desc);
   }
   
   const formEl = document.createElement("form");
@@ -105,7 +129,8 @@ function addForm(formData) {
     await ask(formattedValues);
   });
   
-  item.appendChild(formEl);
+  content.appendChild(formEl);
+  item.appendChild(content);
   chat.appendChild(item);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -138,21 +163,18 @@ async function refreshChats() {
   if (!response.ok) {
     throw new Error(data.detail || "Не удалось загрузить список чатов.");
   }
-  activeChatId = data.active_id;
+  activeChatId = data.active_id || activeChatId;
   renderChatList(data.chats || [], activeChatId);
-  return data;
 }
 
 async function selectChat(chatId) {
-  if (!chatId || chatId === activeChatId || send.disabled) return;
   const response = await fetch(`/api/chats/${chatId}/select`, {
     method: "POST",
     cache: "no-store",
   });
   const data = await response.json();
   if (!response.ok) {
-    addMessage(data.detail || "Не удалось открыть чат.", "error");
-    return;
+    throw new Error(data.detail || "Не удалось переключить чат.");
   }
   activeChatId = data.active_id;
   renderMessages(data.messages || []);
@@ -179,6 +201,7 @@ async function ask(text) {
     if (!response.ok) {
       throw new Error(data.detail || "Не удалось получить ответ.");
     }
+    
     // Добавляем текстовый ответ, если он есть
     if (data.answer) {
       history.push({ role: "assistant", content: data.answer });
@@ -229,17 +252,24 @@ form.addEventListener("submit", (event) => {
 });
 
 document.querySelectorAll("[data-hint]").forEach((button) => {
-  button.addEventListener("click", () => ask(button.dataset.hint));
+  button.addEventListener("click", () => {
+    input.value = button.dataset.hint;
+    input.focus();
+  });
 });
 
 newChatBtn.addEventListener("click", async () => {
-  if (send.disabled) return;
   try {
-    const response = await fetch("/api/chats", { method: "POST", cache: "no-store" });
+    const response = await fetch("/api/chats", {
+      method: "POST",
+      cache: "no-store",
+    });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || "Не удалось создать чат.");
+    if (!response.ok) {
+      throw new Error(data.detail || "Не удалось создать чат.");
+    }
     activeChatId = data.active_id;
-    renderMessages(data.messages || []);
+    renderMessages([]);
     await refreshChats();
     input.focus();
   } catch (error) {
@@ -247,19 +277,25 @@ newChatBtn.addEventListener("click", async () => {
   }
 });
 
-async function loadHistory() {
-  try {
-    const data = await refreshChats();
-    const historyResponse = await fetch("/api/history", { cache: "no-store" });
-    const historyData = await historyResponse.json();
-    renderMessages(historyData.messages || []);
-    activeChatId = data.active_id;
-  } catch (error) {
-    renderMessages([]);
-    console.error("Не удалось загрузить историю:", error);
-  }
-}
+// Авторазмер textarea
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+});
 
-loadHistory();
+// Инициализация
+(async () => {
+  try {
+    await refreshChats();
+    const response = await fetch("/api/history", { cache: "no-store" });
+    const data = await response.json();
+    renderMessages(data.messages || []);
+    input.focus();
+  } catch (error) {
+    console.error("Ошибка загрузки:", error);
+    addMessage(initialMessage, "bot");
+  }
+})();
+
 checkRevision();
 setInterval(checkRevision, 5000);
